@@ -1,0 +1,23 @@
+# 本地配置与密钥
+.env
+.env.*
+!.env.example
+
+# 模型权重（体积超过 GitHub 限制）
+models/
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.smoke*/
+
+# 本地运行数据库与输出
+*.sqlite3
+*.sqlite3-*
+*.db
+outputs/
+
+# 版本快照压缩包（建议通过 GitHub Releases 分发）
+*.zip

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DINO Labeler 1.3 · 标注工作台</title>
+<link rel="stylesheet" href="/editor.css">
+</head><body>
+<header>
+ <div class="brand"><span class="logo"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 10V4h6m10 0h6v6m0 8v6h-6m-10 0H3v-6"/><rect x="9" y="9" width="10" height="10" rx="1" fill="currentColor" stroke="none"/></svg></span>DINO Labeler <sub>1.3</sub></div>
+ <button id="openProject" class="quiet"><i data-ico="folder"></i><span id="folderName">打开项目</span><i data-ico="down"></i></button>
+ <div class="flex"></div>
+ <button id="openOptions" class="quiet"><i data-ico="switch"></i>推理设置</button>
+ <button id="report" class="quiet"><i data-ico="report"></i>进度清单</button>
+ <button id="export"><i data-ico="export"></i>导出</button>
+ <button id="run" class="primary"><i data-ico="play"></i>自动标注</button>
+</header>
+<main>
+ <aside class="rail">
+  <div class="part top">
+   <div class="row"><b>图片队列</b><span id="total" class="meta"></span><span class="flex"></span><button id="import" class="link">导入标注</button></div>
+   <div class="progress"><div id="meter"></div></div>
+   <div class="row dim"><span id="verified">已确认 0</span><span id="susCount" title="待复核范围内的自动疑点帧数量">疑点 0</span><span class="flex"></span><span id="refs">参考 0</span></div>
+   <label class="search"><i data-ico="search"></i><input id="query" placeholder="搜索文件名 / 帧号" aria-label="查找图片"></label>
+   <div class="row filter"><select id="filter" aria-label="图片筛选"><option value="all">全部图片</option><option value="todo">待复核</option><option value="suspect">有疑点</option><option value="new">未标注</option><option value="draft">有草稿</option><option value="auto">自动结果</option><option value="imported">已导入</option><option value="empty">空结果</option><option value="reference">参考帧</option><option value="confirmed">已确认</option><option value="stale">文件已变动</option></select>
+   <select id="sort" aria-label="图片排序"><option value="index">原图顺序</option><option value="low">难例优先</option><option value="suspect">疑点优先</option></select></div>
+  </div>
+  <div id="queue"></div>
+  <div class="pager"><button id="backPage" title="上一页"><i data-ico="left"></i></button><span id="page"></span><button id="nextPage" title="下一页"><i data-ico="right"></i></button></div>
+ </aside>
+ <section id="workspace">
+  <div class="toolbar row">
+    <button data-tool="select" title="选择、移动、缩放标注 V"><i data-ico="cursor"></i>选择</button>
+    <button data-tool="rect" title="拖动绘制矩形 W"><i data-ico="box"></i>矩形</button>
+    <button data-tool="poly" title="逐点勾勒，回车闭合 P"><i data-ico="poly"></i>多边形</button>
+    <button data-tool="smart" title="拖动框选后由 DINO 提取多边形 S"><i data-ico="sparkle"></i>智能抠图</button>
+    <span class="flex"></span>
+    <button id="undo" title="撤销 Ctrl+Z"><i data-ico="undo"></i></button><button id="redo" title="重做 Ctrl+Y"><i data-ico="redo"></i></button>
+    <button id="hide" title="显示或隐藏标注 H"><i data-ico="eye"></i></button>
+  </div>
+  <div class="filebar"><span id="fileId">—</span><span id="filename">打开图片目录，开始标注</span><span class="flex"></span><span id="fileState"></span></div>
+  <div class="stage" id="stage"><canvas id="canvas" aria-label="图像标注画布"></canvas><div id="tip" hidden></div><div id="empty">请选择图片目录</div></div>
+  <div class="imgbar">
+   <span id="dims"></span><span id="coords"></span><span class="flex"></span>
+   <button id="zoomOut" title="缩小">−</button><span id="zoom">100%</span><button id="zoomIn" title="放大">＋</button>
+   <button id="fit" title="适应画布 F"><i data-ico="fit"></i>适应</button>
+   <button id="pixel" title="放大时按像素格显示，便于对齐边缘">像素</button>
+  </div>
+  <div class="actions">
+    <button id="prev" title="上一张 A"><i data-ico="left"></i>上一张</button>
+    <button id="next" title="下一张 D">下一张<i data-ico="right"></i></button>
+    <span class="flex"></span><button id="save" title="确认保存 Ctrl+S">保存本图</button>
+    <button class="primary" id="confirm">确认并下一张 <kbd>↵</kbd></button>
+  </div>
+ </section>
+ <aside class="inspector">
+  <div class="scroll">
+   <div class="part">
+    <div class="row"><b>标注类别</b><span class="flex"></span><button id="manageCats" class="link">管理</button><button id="addClass" class="link">＋ 新增</button></div>
+    <div class="classes" id="classes"></div>
+    <button class="grow" id="reclass">将选中目标改为当前类别</button>
+   </div>
+   <div class="part">
+    <div class="row"><b>当前目标</b><span class="meta" id="num">0</span><span class="flex"></span>
+    <button id="del" class="quiet small" title="删除选中目标 Delete"><i data-ico="trash"></i>删除</button></div>
+    <div id="objects"></div>
+    <div class="row batch" id="batchBar" hidden><span class="meta" id="pickedNum"></span><span class="flex"></span>
+     <button id="batchReclass" class="small" title="把勾选的目标改为当前类别">改类别</button>
+     <button id="batchDel" class="small" title="删除勾选的目标">删除</button>
+     <button id="batchClear" class="link small">取消</button></div>
+    <div class="row" id="objMeta"></div>
+    <div class="dim" id="frameMeta"></div>
+    <div id="suspectBox" class="suspect-box" hidden></div>
+    <button class="grow" id="finish" hidden>闭合多边形　Enter</button>
+   </div>
+   <div class="part">
+    <div class="row"><b>参考与修正</b><span class="flex"></span><button id="history" class="link" title="查看本图历史版本并恢复">历史</button><button id="reset" class="link">恢复预测</button></div>
+    <button class="grow" id="boxes" title="只读取原目录中同名 ISAT 文件的外接框"><i data-ico="import"></i>导入本图 ISAT 框</button>
+    <button class="grow" id="cut"><i data-ico="sparkle"></i>选中框转精细轮廓</button>
+    <button class="grow" id="copyPrev" title="把上一张已保存的标注复制到本图，适合连续帧"><i data-ico="copy"></i>复制上一张标注</button>
+    <button class="grow accent" id="reference"><i data-ico="star"></i><span>设为参考帧</span></button>
+    <div class="row under"><button id="discard" class="link">放弃草稿</button><span class="flex"></span><button id="clear" class="link muted">清空本图</button></div>
+   </div>
+  </div>
+  <div class="part bottom"><div class="row"><i data-ico="layers"></i><span id="taskInfo"></span><span class="flex"></span><button class="link" id="eval">GT 评测</button></div><div class="dim" id="modelInfo"></div></div>
+ </aside>
+</main>
+<footer><span id="statusBar"><span class="light"></span><span id="status" role="status">就绪</span></span><div class="flex"></div><span id="helpText">滚轮缩放　空格拖动画布　A / D 切图</span><button id="keys" class="quiet small"><i data-ico="keyboard"></i>快捷键</button></footer>
+<div id="ctx" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="projectModal"><form id="projectForm"><h2>打开项目</h2>
+ <div id="recentWrap" hidden><div class="row"><b>最近项目</b><span class="flex"></span><button type="button" id="clearRecent" class="link small">清除记录</button></div><div id="recent"></div></div>
+ <label>原图目录<input name="source" id="src" required placeholder="粘贴本机图片文件夹路径"></label>
+ <label>工作目录<input name="out" id="out" placeholder="默认在原图目录旁新建独立文件夹"></label>
+ <p id="outHint"></p>
+ <label>新项目任务<select id="task"><option value="segmentation">实例分割</option><option value="detection">目标检测</option></select></label>
+ <p>默认工作目录为原图旁的 <code>原名_autolabeled_v13</code>；若旁边已有 1.2 或 1.1 项目且尚无 1.3 目录，会自动沿用旧版进度（优先 1.2）。选择已有工作目录会恢复其中的进度。导入旧版标注请先新建项目，再点左侧“导入标注”。</p>
+ <div class="buttons"><button type="button" data-close>取消</button><button class="primary">打开项目</button></div>
+</form></dialog>
+<dialog id="importModal"><form id="importForm"><h2>导入已有标注</h2>
+ <label>标注格式<select id="fmt"><option value="isat">ISAT JSON</option><option value="yolo_det">YOLO 检测 · 含 classes.txt</option><option value="voc">Pascal VOC XML</option></select></label>
+ <label>标注目录<input id="labels" placeholder="留空时读取原图目录"></label>
+ <p>仅在空项目中导入。保留原有文件和 YOLO 类别编号，缺少复核记录的图片标为“已导入”，不会被自动推理覆盖。</p>
+ <div class="buttons"><button type="button" data-close>取消</button><button class="primary">开始导入</button></div>
+</form></dialog>
+<dialog id="settingsModal"><form id="settingsForm"><h2>推理与导出</h2>
+ <div class="grid">
+  <label>任务类型<select name="task"><option value="segmentation">实例分割</option><option value="detection">目标检测</option></select></label>
+  <label>边缘细化<select name="refinement"><option value="grabcut">GrabCut · 精细</option><option value="guided">Guided Filter · 快速</option><option value="raw">原始特征</option></select></label>
+  <label class="wide">推理模型或本地路径<input name="model" list="models" required autocomplete="off"><datalist id="models"></datalist></label>
+  <label>设备<select name="device"><option value="auto">自动</option><option value="cuda">CUDA</option><option value="cpu">CPU</option></select></label>
+  <label>输入长边<input name="input_size" type="number" min="224" max="1536" required></label>
+ </div>
+ <div class="row under"><button type="button" id="manageModels" class="link">模型管理（下载 / 本地导入 / HF Token）</button><span class="flex"></span><a href="/models/" target="_blank" rel="noopener" class="dim">独立管理页 ↗</a></div>
+ <h3>导出格式</h3><div id="formats" class="checks"></div>
+ <details><summary>阈值与高级参数</summary><div class="grid" id="tune"></div>
+ <div class="checks"><label><input type="checkbox" name="fp16">半精度</label><label><input type="checkbox" name="purify">参考框提纯</label><label><input type="checkbox" name="memory">连续帧记忆</label><label title="根据简化前后的像素变化自动减小误差"><input type="checkbox" name="preserve_edges">分割边界保护</label></div></details>
+ <div class="buttons"><button type="button" data-close>取消</button><button class="primary">保存设置</button></div>
+</form></dialog>
+<dialog id="modelModal"><div>
+ <h2>模型管理</h2>
+ <p>DINOv3 默认从 ModelScope 免 Token 下载，失败自动回退 Hugging Face；DINOv2 优先复用本地缓存，必要时回退 ModelScope。也可以绑定已下载好的本地模型目录。</p>
+ <div id="modelStatus" class="model-status"></div>
+ <div class="row model-head"><b>模型列表</b><span class="flex"></span><span class="dim" id="modelSourceState"></span><button type="button" id="modelRefresh" class="small">刷新</button></div>
+ <div id="modelList"></div>
+ <div id="modelMsg" hidden></div>
+ <details id="modelLocal"><summary>导入本地模型目录</summary>
+  <label>绑定到模型<select id="modelLocalTarget"></select></label>
+  <label>本地目录<input id="modelLocalPath" placeholder="例如 D:\models\dinov3-vitb16-pretrain-lvd1689m" autocomplete="off"></label>
+  <p>目录内需有 config.json 与权重文件（*.safetensors 或 pytorch_model*.bin）。绑定后推理直接读取该目录，不移动或删除原文件。</p>
+  <button type="button" id="modelLocalSave" class="accent grow">绑定该目录</button>
+ </details>
+ <details id="modelToken"><summary>HF Token（可选 · 仅 ModelScope 不可用时回退）</summary>
+  <div id="tokenState" class="dim"></div>
+  <label>Hugging Face Read Token<input id="tokenInput" type="password" autocomplete="off" placeholder="hf_..."></label>
+  <div class="row"><button type="button" id="tokenSave" class="accent">保存 Token</button><button type="button" id="tokenClear" class="quiet">清除已保存 Token</button></div>
+ </details>
+ <p class="dim" id="modelsDirHint"></p>
+ <div class="buttons"><button type="button" data-close class="primary">关闭</button></div>
+</div></dialog>
+<dialog id="runModal"><form id="runForm"><h2>自动标注</h2><p id="summary"></p>
+ <div id="choices">
+  <label class="scope"><input type="radio" name="scope" value="trial" checked><span><b>先试跑 10 张</b><small>从未处理图片中均匀抽样，结果直接保留。</small></span></label>
+  <label class="scope"><input type="radio" name="scope" value="remaining"><span><b>继续未处理图片</b><small>跳过已有结果，可在中断后继续运行。</small></span></label>
+  <label class="scope"><input type="radio" name="scope" value="rerun"><span><b>更新全部自动结果</b><small>使用当前参考帧重跑，保护已确认、参考、导入和草稿。</small></span></label>
+ </div>
+ <p id="runTip"></p>
+ <div class="buttons"><button type="button" data-close>取消</button><button class="primary" id="start">开始运行</button></div>
+</form></dialog>
+<dialog id="progressModal"><h2 id="jobTitle">正在标注</h2><div class="progress big"><div id="jobBar"></div></div><p id="jobName"></p><div class="buttons"><button id="stop">处理完当前图片后停止</button></div></dialog>
+<dialog id="infoModal"><h2 id="infoTitle"></h2><div id="infoBody"></div><div class="buttons"><button data-close class="primary">关闭</button></div></dialog>
+<dialog id="classModal"><form id="classForm"><h2>新增类别</h2><label>类别名称<input id="category" required maxlength="128" autocomplete="off"></label><p>新类别追加到类别表末尾，已有类别编号不变。</p><div class="buttons"><button type="button" data-close>取消</button><button class="primary">添加</button></div></form></dialog>
+<dialog id="histModal"><h2>本图历史版本</h2><p>确认保存、设为参考或恢复预测都会生成一个版本，草稿不单独记录。恢复旧版会另存为新版本并同步导出，最多保留最近 30 个版本。</p><div id="histList"></div><div class="buttons"><button type="button" data-close>关闭</button></div></dialog>
+<dialog id="catModal"><h2>管理类别</h2><p>重命名会同步修改全部图片的已提交标注、草稿和原始预测，并重新导出。改为已有类别名时会把两个类别合并，导出编号随之更新。</p><div id="catList"></div><p id="catNote"></p><div class="buttons"><button type="button" data-close>关闭</button></div></dialog>
+<dialog id="reportModal"><div>
+ <h2>进度与交接清单</h2>
+ <p>按当前项目状态只读生成，不会修改标注、草稿、数据库或导出文件。导出会写入工作目录下的 <code>reports/</code>：<code>handoff_checklist_v13.md</code> 与 <code>progress_v13.json</code>。</p>
+ <div id="reportSummary" class="report-summary"></div>
+ <pre id="reportPreview" class="report-preview"></pre>
+ <div id="reportMsg" hidden></div>
+ <div class="buttons"><button type="button" data-close>关闭</button><button type="button" id="reportExport" class="primary">导出到工作目录</button></div>
+</div></dialog>
+<script src="/editor.js"></script></body></html>
